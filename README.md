@@ -156,7 +156,7 @@ Other details: JSON logs (`log/slog`, one line per request); graceful shutdown o
 Every third-party action is pinned to a commit SHA, not a moving tag. Trivy is installed as a pinned binary with its checksum verified. The job token is read-only by default; only the jobs that need it get `packages: write` or `contents: write`.
 
 ### Image tagging
-- Tag = the **short Git SHA** of the commit that was built. It is immutable and traceable (tag → commit → code and PR).
+- Tag = the **short Git SHA** of the commit that was built. It is unique per commit and traceable (tag → commit → code and PR). It is not immutable: GHCR doesn't enforce tag immutability, so a re-run could push a different image under the same tag. The fix is to deploy by digest (see production recommendations).
 - **Never `latest`**: it is mutable, so you can't tell what's running and can't roll back to "the previous latest".
 - The same image (same tag) moves through dev → staging → production. We promote the artifact; we don't rebuild per environment.
 
@@ -173,7 +173,7 @@ Git history is the deployment log: who promoted what, when, and who approved it.
 _Tested vs described:_ the rollout settings are applied and the environments roll out cleanly, but I did not demonstrate a broken-image rollout stalling, the PDB during a drain, or graceful shutdown under load (see [docs/demo.md](docs/demo.md#not-tested)).
 
 ### Rollback
-- **The normal way: `git revert` the tag-bump commit** (or the promotion PR). Argo CD syncs back to the previous tag; the old image is still in GHCR because tags are immutable. The rollback is reviewed and recorded like any other change.
+- **The normal way: `git revert` the tag-bump commit** (or the promotion PR). Argo CD syncs back to the previous tag; the old image is still in GHCR, because each commit gets its own tag and CI never overwrites an older one (GHCR itself doesn't prevent it). The rollback is reviewed and recorded like any other change.
 - Emergency: Argo CD's History → Rollback in the UI. This is fast, but it disables auto-sync and Git no longer matches the cluster, so follow it with the revert.
 - Plain `kubectl rollout undo` works but fights GitOps (selfHeal on dev reverts it).
 
@@ -189,7 +189,7 @@ _Not demonstrated in this run:_ the `git revert` rollback is the design; I did n
 | Namespace | Pod Security Admission `restricted` (enforce + warn + audit) on dev, staging and production. Verified: a root pod is rejected by the API server. |
 | Network | NetworkPolicy: default-deny ingress for the namespace; the app accepts only TCP 8080; its egress is limited to DNS (kube-dns) and the API server. |
 | Cluster | The API server listens on 127.0.0.1 only (not reachable from the network). |
-| Supply chain | Actions pinned by SHA; least-privilege workflow tokens; immutable SHA tags; the deployment source of truth is Git, reviewed through PRs. |
+| Supply chain | Actions pinned by SHA; least-privilege workflow tokens; unique per-commit SHA tags (not registry-enforced); the deployment source of truth is Git, reviewed through PRs. |
 
 **Does kind enforce NetworkPolicy? Yes, and I tested it** ([demo](docs/demo.md#networkpolicy)). kind's default CNI (kindnet) has enforced NetworkPolicy since kind v0.24, through the bundled [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies) controller (its log shows `Starting controller "kube-network-policies"`). With only the default-deny policy, a request to the app timed out. With the API-server egress rule removed, a fresh pod couldn't reach the API (`/nodes` → 502). One subtlety I hit: when I removed the egress rule from a *running* pod, `/nodes` kept working, because client-go reuses an already-open connection and policies are checked on new connections. Policy changes don't cut existing connections.
 
@@ -240,6 +240,7 @@ I built this with Claude Code (an AI coding assistant) as a pair programmer: it 
 - **Private AKS created by Terraform:** private API server (no public endpoint), nodes in a private VNet, access through a bastion/VPN or Azure's private link, Azure AD (Entra ID) for kubectl access, Azure CNI with network policy (Cilium or Calico), remote Terraform state in a storage account with locking.
 - **Observability stack:** Prometheus + Grafana (kube-prometheus-stack), Loki for logs, alerting on SLOs (error rate, latency), Argo CD notifications.
 - **Secrets:** External Secrets Operator syncing from Azure Key Vault; no secrets in Git.
-- **Supply chain:** sign images with **cosign** in CI and verify the signature at admission (Kyverno or the Sigstore policy controller); generate an SBOM; deploy by digest.
+- **Supply chain:** sign images with **cosign** in CI and verify the signature at admission (Kyverno or the Sigstore policy controller); generate an SBOM.
+- **Deploy by digest:** tags in GHCR can be overwritten, so CI should record the pushed image's digest (`@sha256:…`) in the values file and production should run that digest, not the tag.
 - **Policy:** an Argo CD AppProject per team, branch protection with required reviews and status checks, CODEOWNERS on `values-production.yaml`.
 - **Delivery:** a GitHub App for the pipeline's commits and PRs; progressive delivery (canary) for production once there is real traffic.
