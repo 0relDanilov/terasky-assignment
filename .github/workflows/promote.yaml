@@ -1,0 +1,46 @@
+name: promote
+
+# Promotion = a pull request that copies the image tag one step up:
+# dev -> staging, or staging -> production. Merging it is the approval;
+# then someone clicks Sync in Argo CD (staging/production are manual sync).
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment to promote to
+        type: choice
+        options: [staging, production]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open promotion PR
+        env:
+          TARGET: ${{ inputs.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$TARGET" in
+            staging)    SOURCE=dev ;;
+            production) SOURCE=staging ;;
+          esac
+          dir=charts/nodes-api
+          TAG=$(sed -nE 's/^  tag: "(.*)"/\1/p' "$dir/values-$SOURCE.yaml")
+          sed -i "s/^  tag: .*/  tag: \"${TAG}\"/" "$dir/values-$TARGET.yaml"
+          if git diff --quiet; then
+            echo "$TARGET already runs $TAG, nothing to promote."; exit 0
+          fi
+          branch="promote/${TARGET}-${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "promote(${TARGET}): nodes-api ${TAG} from ${SOURCE}"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Promote nodes-api ${TAG} to ${TARGET}" \
+            --body "Copies image tag \`${TAG}\` from \`values-${SOURCE}.yaml\` to \`values-${TARGET}.yaml\`. After merge, sync \`nodes-api-${TARGET}\` in Argo CD."
