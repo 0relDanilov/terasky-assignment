@@ -1,5 +1,5 @@
 image:
-  tag: "2349694"
+  tag: "d5ca14e"
 replicas: 3
 logLevel: info
 resources:
