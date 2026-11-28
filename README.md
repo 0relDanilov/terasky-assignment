@@ -204,6 +204,8 @@ The API-server egress rule allows both the `kubernetes` Service IP (10.96.0.1:44
 | Logs | Structured JSON to stdout, one line per request (method, path, status, duration_ms). Probe and scrape requests log at debug so they don't flood the logs. Log level per environment. | Loki (or a cloud log service) collecting stdout; query by namespace and pod. |
 | Deployments | Argo CD shows sync and health status per environment and the history of revisions. | Argo CD notifications to the team chat on sync failures and degraded health. |
 
+Alerts are code: `charts/nodes-api/templates/prometheusrule.yaml` (off by default; `monitoring.enabled=true` with the Prometheus Operator) fires on a /nodes 5xx ratio above 5%, p95 /nodes latency above 1 s, and no target up. Validated with `promtool check rules`.
+
 No Prometheus or Grafana runs in this local setup, to stay within 16 GB. The app is ready to be scraped.
 
 ## Assumptions

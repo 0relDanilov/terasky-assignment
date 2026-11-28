@@ -1,0 +1,51 @@
+{{- if .Values.monitoring.enabled }}
+# Alert rules as code, for the Prometheus Operator (kube-prometheus-stack).
+# Off by default: without the operator the PrometheusRule CRD doesn't exist.
+# Assumes the pods are scraped with job="nodes-api" (a ServiceMonitor on the
+# nodes-api Service) and that Prometheus adds the "namespace" label.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "nodes-api.name" . }}
+  labels:
+    {{- include "nodes-api.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.ruleLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: nodes-api.{{ .Release.Namespace }}
+      rules:
+        # More than 5% of /nodes requests fail with a 5xx for 10 minutes
+        # (for example, the API server is unreachable or RBAC was removed).
+        - alert: NodesApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",route="/nodes",code=~"5.."}[5m]))
+              /
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",route="/nodes"}[5m]))
+              > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: nodes-api in {{ .Release.Namespace }} returns 5xx on more than 5% of /nodes requests.
+        # 95% of /nodes requests should finish within 1 second.
+        - alert: NodesApiSlow
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",route="/nodes"}[5m]))
+            ) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: p95 latency of /nodes in {{ .Release.Namespace }} is above 1s.
+        # No nodes-api target is up (all down, or not scraped at all).
+        - alert: NodesApiDown
+          expr: absent(up{namespace="{{ .Release.Namespace }}",job="nodes-api"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: No nodes-api target in {{ .Release.Namespace }} has been up for 5 minutes.
+{{- end }}

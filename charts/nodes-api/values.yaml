@@ -25,6 +25,11 @@ podDisruptionBudget:
   enabled: false
   minAvailable: 1
 
+monitoring:
+  # Renders a PrometheusRule (alerts). Needs the Prometheus Operator CRDs.
+  enabled: false
+  ruleLabels: {}          # e.g. release: kube-prometheus-stack, if the operator selects rules by label
+
 networkPolicy:
   enabled: true
   # Egress to the Kubernetes API. Depending on the CNI, policy is checked against
