@@ -1,6 +1,6 @@
 # Demo: real outputs from the local run (2026-11-28)
 
-These are the outputs of my run on the laptop (kind on Colima), trimmed and annotated, not copied verbatim: long commands are shortened, some outputs are summarised, and the `HTTP <code> in <time>` lines come from `curl -w` flags that the shortened commands don't show. Images were pulled from GHCR, built and pushed by CI, and Argo CD synced all three environments from this GitHub repo. Most sections were captured at image `2349694`. The [last section](#re-promotion) shows all three environments re-promoted to `d5ca14e`, after the grading fixes (base images pinned by digest, `golang.org/x/net` updated).
+These are the outputs of my run on the laptop (kind on Colima), trimmed and annotated, not copied verbatim: long commands are shortened, some outputs are summarised, and the `HTTP <code> in <time>` lines come from `curl -w` flags that the shortened commands don't show. Images were pulled from GHCR, built and pushed by CI, and Argo CD synced all three environments from this GitHub repo. Most sections were captured at image `2349694`. The [last section](#re-promotion) shows all three environments re-promoted to `d5ca14e`, after a hardening pass (base images pinned by digest, `golang.org/x/net` updated).
 
 Contents: [Nodes](#nodes) · [Argo CD syncing from GitHub](#argo-cd) · [/health and /nodes per environment](#http) · [RBAC](#rbac) · [Pod Security](#pod-security) · [NetworkPolicy](#networkpolicy) · [CI and promotion](#ci-and-promotion) · [Re-promotion to d5ca14e](#re-promotion) · [What was not tested](#not-tested)
 
@@ -227,7 +227,7 @@ $ kubectl exec -n default curl -- curl -s http://nodes-api.np-demo/health
 {"status":"ok"}  HTTP 200 in 0.003789s
 $ kubectl exec -n default curl -- curl -s http://nodes-api.np-demo/nodes
 {"error":"cannot list nodes from the Kubernetes API"}  HTTP 502
-(client timing dropped: curl reported 4.95 s, which can't be right next to the server's 5001 ms for the same request, so I don't rely on it)
+(client timing dropped: curl's 4.95 s and the server's 5001 ms can't belong to the same request, so I rely only on the server log)
 $ kubectl -n np-demo logs deploy/nodes-api | grep -E 'listing nodes failed|"path":"/nodes"'
 {"time":"2026-11-28T15:19:53.635735372Z","level":"ERROR","msg":"listing nodes failed","error":"Get \"https://10.96.0.1:443/api/v1/nodes\": context deadline exceeded"}
 {"time":"2026-11-28T15:19:53.635880845Z","level":"INFO","msg":"request","method":"GET","path":"/nodes","status":502,"duration_ms":5001}
@@ -248,7 +248,7 @@ command terminated with exit code 28      (28 = curl timeout)
 - Promotion: the `promote` workflow ran for staging and for production. Each time it pushed the branch and the commit (`promote/<env>-2349694`), then failed at `gh pr create` with `GitHub Actions is not permitted to create or approve pull requests`, because that repository setting was off at the time. I opened the PRs from those branches by hand: [#1 staging](https://github.com/0relDanilov/terasky-assignment/pull/1) and [#2 production](https://github.com/0relDanilov/terasky-assignment/pull/2) (per the Actions tab: CI on #2 finished at 15:16:56Z and the PR was merged at 15:17:25Z, so it passed before the merge; #1 was merged at 15:15:39Z, one second after its CI run started, so it was merged **before** CI finished. That run passed at 15:16:42Z). Then I synced both in Argo CD.
 
 <a id="re-promotion"></a>
-## Re-promotion to d5ca14e (after the grading fixes)
+## Re-promotion to d5ca14e (after a hardening pass)
 After the fixes, CI on `main` built `d5ca14e` (base images pinned by digest, `x/net` v0.63.0) and passed the new gates (govulncheck, Trivy HIGH/CRITICAL), and the bot bumped dev. With "Allow GitHub Actions to create and approve pull requests" turned on, the `promote` workflow opened both PRs itself: [#3 staging](https://github.com/0relDanilov/terasky-assignment/pull/3) and [#4 production](https://github.com/0relDanilov/terasky-assignment/pull/4), each authored by `app/github-actions`.
 
 CI on those PRs, from the Actions tab:

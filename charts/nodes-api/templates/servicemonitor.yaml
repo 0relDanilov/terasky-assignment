@@ -1,0 +1,21 @@
+{{- if .Values.monitoring.enabled }}
+# Scrape config for the Prometheus Operator. The job label defaults to the
+# Service name ("nodes-api"), which the NodesApiDown alert relies on.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "nodes-api.name" . }}
+  labels:
+    {{- include "nodes-api.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.ruleLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "nodes-api.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+{{- end }}

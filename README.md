@@ -153,7 +153,7 @@ Other details: JSON logs (`log/slog`, one line per request); graceful shutdown o
 | Pull request | `go vet`, `go test -race`, **govulncheck**, `helm lint` for each environment, `docker build`, **Trivy** image scan (fails on HIGH or CRITICAL, fixed vulnerabilities only) |
 | Push to `main` (app or pipeline changes) | the same checks, then push `ghcr.io/<owner>/nodes-api:<sha>`, then commit the new tag into `values-dev.yaml` |
 
-Every third-party action is pinned to a commit SHA, not a moving tag. Trivy is installed as a pinned binary with its checksum verified. The job token is read-only by default; only the jobs that need it get `packages: write` or `contents: write`.
+Every third-party action is pinned to a commit SHA, not a moving tag. Trivy is installed as a pinned binary with its checksum verified. The job token is read-only by default; only the jobs or workflows that need it get `packages: write` or `contents: write`.
 
 ### Image tagging
 - Tag = the **short Git SHA** of the commit that was built. It is unique per commit and traceable (tag → commit → code and PR). It is not immutable: GHCR doesn't enforce tag immutability, so a re-run could push a different image under the same tag. The fix is to deploy by digest (see production recommendations).
@@ -204,7 +204,7 @@ The API-server egress rule allows both the `kubernetes` Service IP (10.96.0.1:44
 | Logs | Structured JSON to stdout, one line per request (method, path, status, duration_ms). Probe and scrape requests log at debug so they don't flood the logs. Log level per environment. | Loki (or a cloud log service) collecting stdout; query by namespace and pod. |
 | Deployments | Argo CD shows sync and health status per environment and the history of revisions. | Argo CD notifications to the team chat on sync failures and degraded health. |
 
-Alerts are code: `charts/nodes-api/templates/prometheusrule.yaml` (off by default; `monitoring.enabled=true` with the Prometheus Operator) fires on a /nodes 5xx ratio above 5%, p95 /nodes latency above 1 s, and no target up. Validated with `promtool check rules`.
+Alerts are code: the chart ships a ServiceMonitor and a PrometheusRule (off by default; `monitoring.enabled=true` with the Prometheus Operator). The rules fire on a /nodes 5xx ratio above 5%, p95 /nodes latency above 1 s, and no target up. Validated with `promtool check rules`.
 
 No Prometheus or Grafana runs in this local setup, to stay within 16 GB. The app is ready to be scraped.
 
