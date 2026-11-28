@@ -1,6 +1,6 @@
 # Demo: real outputs from the local run (2026-11-28)
 
-Everything below was copied from my terminal on the laptop (kind on Colima). Images were pulled from GHCR (`ghcr.io/0reldanilov/nodes-api:2349694`, built and pushed by CI), and Argo CD synced all three environments from this GitHub repo.
+These are the outputs of my run on the laptop (kind on Colima), trimmed and annotated, not copied verbatim: long commands are shortened, some outputs are summarised, and the `HTTP <code> in <time>` lines come from `curl -w` flags that the shortened commands don't show. Images were pulled from GHCR (`ghcr.io/0reldanilov/nodes-api:2349694`, built and pushed by CI), and Argo CD synced all three environments from this GitHub repo.
 
 Contents: [Nodes](#nodes) · [Argo CD syncing from GitHub](#argo-cd) · [/health and /nodes per environment](#http) · [RBAC](#rbac) · [Pod Security](#pod-security) · [NetworkPolicy](#networkpolicy) · [CI and promotion](#ci-and-promotion) · [What was not tested](#not-tested)
 
@@ -226,7 +226,8 @@ $ kubectl -n np-demo rollout restart deploy/nodes-api && kubectl -n np-demo roll
 $ kubectl exec -n default curl -- curl -s http://nodes-api.np-demo/health
 {"status":"ok"}  HTTP 200 in 0.003789s
 $ kubectl exec -n default curl -- curl -s http://nodes-api.np-demo/nodes
-{"error":"cannot list nodes from the Kubernetes API"}  HTTP 502 in 4.953242s
+{"error":"cannot list nodes from the Kubernetes API"}  HTTP 502
+(client timing dropped: curl reported 4.95 s, which can't be right next to the server's 5001 ms for the same request, so I don't rely on it)
 $ kubectl -n np-demo logs deploy/nodes-api | grep -E 'listing nodes failed|"path":"/nodes"'
 {"time":"2026-11-28T15:19:53.635735372Z","level":"ERROR","msg":"listing nodes failed","error":"Get \"https://10.96.0.1:443/api/v1/nodes\": context deadline exceeded"}
 {"time":"2026-11-28T15:19:53.635880845Z","level":"INFO","msg":"request","method":"GET","path":"/nodes","status":502,"duration_ms":5001}
@@ -244,7 +245,7 @@ command terminated with exit code 28      (28 = curl timeout)
 
 ## CI and promotion
 - First pipeline run on `main` (run [46158289221](https://github.com/0relDanilov/terasky-assignment/actions/runs/46158289221)): `test` → `image` (build, Trivy CRITICAL gate, push `ghcr.io/0reldanilov/nodes-api:2349694`) → `deploy-dev` (commit `058d74a deploy(dev): nodes-api 2349694`). All green.
-- Promotion: the `promote` workflow ran for staging and for production. Each time it pushed the branch and the commit (`promote/<env>-2349694`), then failed at `gh pr create` with `GitHub Actions is not permitted to create or approve pull requests`, because that repository setting is off. I opened the PRs from those branches by hand: [#1 staging](https://github.com/0relDanilov/terasky-assignment/pull/1) and [#2 production](https://github.com/0relDanilov/terasky-assignment/pull/2) (CI checks on #2 passed before merge). Then I synced both in Argo CD.
+- Promotion: the `promote` workflow ran for staging and for production. Each time it pushed the branch and the commit (`promote/<env>-2349694`), then failed at `gh pr create` with `GitHub Actions is not permitted to create or approve pull requests`, because that repository setting is off. I opened the PRs from those branches by hand: [#1 staging](https://github.com/0relDanilov/terasky-assignment/pull/1) and [#2 production](https://github.com/0relDanilov/terasky-assignment/pull/2) (per the Actions tab: CI on #2 finished at 15:16:56Z and the PR was merged at 15:17:25Z, so it passed before the merge; #1 was merged at 15:15:39Z, one second after its CI run started, so it was merged **before** CI finished. That run passed at 15:16:42Z). Then I synced both in Argo CD.
 
 <a id="not-tested"></a>
 ## What was not tested in this run
