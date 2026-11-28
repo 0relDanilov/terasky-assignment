@@ -56,7 +56,7 @@ How I actually ran it (differences from a "normal" setup):
 - Machine: MacBook Pro 2017 (Intel, amd64), 16 GB RAM, macOS Ventura 13.7. Docker Desktop no longer supports Ventura, so the Docker engine runs in a **Colima** VM (Apple Virtualization.framework, 3 CPU / 8 GB).
 - Tools were installed as official release binaries into `~/.local/bin` (no Homebrew on this machine).
 - The `kubernetes` API server listens on `127.0.0.1` only (kind's default).
-- For the local run I build the image on the laptop and `kind load` it into the nodes, tagged exactly as the values files expect (`scripts/load-image.sh`). The values point at GHCR, which is where CI pushes; with `imagePullPolicy: IfNotPresent` the nodes use the preloaded image.
+- The cluster pulls the image from GHCR (public package, pushed by CI). For an offline run, `scripts/load-image.sh <env>` builds the image locally and `kind load`s it with the tag that environment expects; with `imagePullPolicy: IfNotPresent` the nodes then use the preloaded image.
 - Versions: Kubernetes v1.37.0 (kindest/node pinned by digest), Argo CD v3.6.3 (chart 10.20.0), Go 1.27, Terraform 1.17, Helm 4.3.
 
 ## Prerequisites
@@ -75,10 +75,8 @@ terraform apply
 cd ../..
 kubectl get nodes                       # 1 control-plane, 2 workers
 
-# 2. Images for the local run (CI pushes the same tags to GHCR)
-scripts/load-image.sh dev
-scripts/load-image.sh staging
-scripts/load-image.sh production
+# 2. (Only if offline) preload images; normally the nodes pull them from GHCR
+# scripts/load-image.sh dev   # likewise staging, production
 
 # 3. Environments: namespaces + one Argo CD Application per environment
 kubectl apply -f gitops/namespaces.yaml
@@ -172,10 +170,14 @@ Git history is the deployment log: who promoted what, when, and who approved it.
 ### Deployment update strategy
 `RollingUpdate` with `maxSurge: 1, maxUnavailable: 0`: Kubernetes starts one new pod, waits until its readiness probe passes, then removes one old pod. Capacity never drops below the replica count, and a broken image never becomes Ready, so the rollout stops and the old pods keep serving. On deletion, pods get SIGTERM and drain (graceful shutdown). In production the PDB keeps at least 2 pods during node drains. Topology spread puts replicas on different nodes.
 
+_Tested vs described:_ the rollout settings are applied and the environments roll out cleanly, but I did not demonstrate a broken-image rollout stalling, the PDB during a drain, or graceful shutdown under load (see [docs/demo.md](docs/demo.md#not-tested)).
+
 ### Rollback
 - **The normal way: `git revert` the tag-bump commit** (or the promotion PR). Argo CD syncs back to the previous tag; the old image is still in GHCR because tags are immutable. The rollback is reviewed and recorded like any other change.
 - Emergency: Argo CD's History → Rollback in the UI. This is fast, but it disables auto-sync and Git no longer matches the cluster, so follow it with the revert.
 - Plain `kubectl rollout undo` works but fights GitOps (selfHeal on dev reverts it).
+
+_Not demonstrated in this run:_ the `git revert` rollback is the design; I did not perform one live.
 
 ## Security
 
@@ -220,7 +222,7 @@ No Prometheus or Grafana runs in this local setup, to stay within 16 GB. The app
 
 ## Known limitations
 - Single laptop: all "nodes" are containers on one VM; one cluster for all environments.
-- The local run uses images built on the laptop (`kind load`), not pulled from GHCR.
+- The repository setting "Allow GitHub Actions to create and approve pull requests" is off, so the `promote` workflow pushes its branch and commit but can't open the PR; I opened the promotion PRs by hand ([demo](docs/demo.md#ci-and-promotion)).
 - PRs opened by the `promote` workflow with `GITHUB_TOKEN` don't trigger the `ci` workflow (GitHub blocks recursive runs). Use a GitHub App token in a real setup.
 - Argo CD uses the `default` AppProject (any repo, any namespace). Production should use an AppProject that limits the source repo, destination namespaces and allowed cluster-scoped kinds.
 - Argo CD's admin password is the generated initial one; there is no SSO.
