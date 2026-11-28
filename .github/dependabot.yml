@@ -1,0 +1,16 @@
+# Weekly PRs that keep pinned versions current: base-image digests,
+# Go modules, and the SHAs of GitHub Actions.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /app
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /app
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
