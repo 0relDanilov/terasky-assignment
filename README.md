@@ -150,7 +150,7 @@ Other details: JSON logs (`log/slog`, one line per request); graceful shutdown o
 ### Pipeline (`.github/workflows/ci.yaml`)
 | Trigger | Jobs |
 |---|---|
-| Pull request | `go vet`, `go test -race`, `helm lint` for each environment, `docker build`, **Trivy** image scan (fails on CRITICAL, fixed vulnerabilities only) |
+| Pull request | `go vet`, `go test -race`, **govulncheck**, `helm lint` for each environment, `docker build`, **Trivy** image scan (fails on HIGH or CRITICAL, fixed vulnerabilities only) |
 | Push to `main` (app or pipeline changes) | the same checks, then push `ghcr.io/<owner>/nodes-api:<sha>`, then commit the new tag into `values-dev.yaml` |
 
 Every third-party action is pinned to a commit SHA, not a moving tag. Trivy is installed as a pinned binary with its checksum verified. The job token is read-only by default; only the jobs that need it get `packages: write` or `contents: write`.
@@ -183,7 +183,7 @@ _Not demonstrated in this run:_ the `git revert` rollback is the design; I did n
 
 | Layer | What is done |
 |---|---|
-| Image | Multi-stage build; static binary (`CGO_ENABLED=0`); final image `distroless/static:nonroot`: no shell, no package manager, UID 65532. Trivy blocks CRITICAL vulnerabilities in CI. |
+| Image | Multi-stage build; static binary (`CGO_ENABLED=0`); final image `distroless/static:nonroot`: no shell, no package manager, UID 65532. Trivy blocks HIGH and CRITICAL vulnerabilities in CI; govulncheck blocks known vulnerabilities reachable from the code. |
 | Identity and RBAC | A dedicated ServiceAccount per environment. One **ClusterRole with only `get`/`list` on `nodes`** (nodes are cluster-scoped, so a namespaced Role can't grant this), bound with a ClusterRoleBinding to that ServiceAccount only. Verified: it can list nodes, but can't delete nodes, list pods or read secrets ([demo](docs/demo.md#rbac)). |
 | Pod | `runAsNonRoot`, fixed UID/GID, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, drop ALL capabilities, seccomp `RuntimeDefault`, CPU/memory requests and limits. |
 | Namespace | Pod Security Admission `restricted` (enforce + warn + audit) on dev, staging and production. Verified: a root pod is rejected by the API server. |

@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # don't leave the token in .git/config
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: app/go.mod
@@ -32,6 +34,9 @@ jobs:
       - name: go test
         working-directory: app
         run: go test -race ./...
+      - name: govulncheck (known vulnerabilities reachable from our code)
+        working-directory: app
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: helm lint (every environment)
         run: |
@@ -49,6 +54,8 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # don't leave the token in .git/config
       - name: Image name and tag (git SHA, never "latest")
         id: meta
         run: |
@@ -76,9 +83,9 @@ jobs:
           grep " trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
           tar -xzf "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" trivy
           sudo install -m755 trivy /usr/local/bin/trivy
-      - name: Trivy scan (fail on CRITICAL)
+      - name: Trivy scan (fail on HIGH or CRITICAL)
         run: |
-          trivy image --severity CRITICAL --exit-code 1 --ignore-unfixed \
+          trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
             "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"
       - name: Log in to GHCR
         if: github.event_name == 'push'
