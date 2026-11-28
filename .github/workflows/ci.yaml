@@ -2,6 +2,7 @@ name: ci
 
 on:
   pull_request:
+  workflow_dispatch: # manual run (checks + build + scan; push only happens on push events)
   push:
     branches: [main]
     # Only app or pipeline changes produce a new image. Chart/values changes on
