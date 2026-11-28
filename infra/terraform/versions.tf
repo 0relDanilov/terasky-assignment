@@ -1,0 +1,13 @@
+terraform {
+  required_version = ">= 1.9"
+  required_providers {
+    kind = {
+      source  = "tehcyx/kind" # community provider that wraps the kind CLI library
+      version = "~> 0.13"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 3.3"
+    }
+  }
+}
