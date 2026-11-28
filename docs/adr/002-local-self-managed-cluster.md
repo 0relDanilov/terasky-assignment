@@ -18,7 +18,3 @@ Concretely: kind (1 control-plane + 2 workers) created by Terraform with the com
 - No cloud load balancer and no cloud identity (workload identity).
 - The private-API bonus is weak locally: the API server listens on the Mac's loopback (127.0.0.1) only, so it isn't exposed to any network, but this isn't the same as a private cloud cluster.
 - Production recommendation: a private AKS cluster created by Terraform (see README).
-
-## Fixes to remember
-- Add portability: nothing here is cloud-specific; the same repo runs on AKS, EKS or OpenShift.
-- Say "fast feedback loop", not only "faster for me".

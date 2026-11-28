@@ -12,8 +12,3 @@ I chose Go over Python for three reasons. First, extensibility: this is a small 
 ## Consequences
 - The job description lists Python, not Go, and Go is new to me.
 - CI needs a compile step (build time is about the same as Python).
-
-## Fixes to remember
-- Say "extensibility" (the app can grow), not "scalability" (handling more load).
-- Say "smaller attack surface", not "Go is more secure overall".
-- Go still uses packages (client-go); they're compiled into the binary at build time.
