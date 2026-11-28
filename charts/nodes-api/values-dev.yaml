@@ -1,4 +1,4 @@
 image:
-  tag: "004d8d6"
+  tag: "d5ca14e"
 replicas: 1
 logLevel: debug
