@@ -1,0 +1,37 @@
+# Defaults shared by all environments. values-<env>.yaml overrides them.
+
+image:
+  repository: ghcr.io/0reldanilov/nodes-api
+  tag: ""                 # always a git SHA, set per environment (never "latest")
+  pullPolicy: IfNotPresent
+
+replicas: 1
+logLevel: info
+containerPort: 8080
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+service:
+  type: ClusterIP
+  port: 80
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  # Egress to the Kubernetes API. Depending on the CNI, policy is checked against
+  # the Service IP (before DNAT) or the real API server endpoint (after DNAT),
+  # so both are listed. Find them with: kubectl get svc,endpointslice -n default
+  apiServer:
+    - cidr: 10.96.0.1/32    # "kubernetes" Service ClusterIP
+      port: 443
+    - cidr: 172.18.0.0/16   # kind node network (control-plane endpoint)
+      port: 6443

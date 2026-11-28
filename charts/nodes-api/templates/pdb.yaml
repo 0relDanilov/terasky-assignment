@@ -1,0 +1,15 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+# Voluntary disruptions (node drain, cluster upgrade) must keep at least
+# minAvailable pods running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "nodes-api.name" . }}
+  labels:
+    {{- include "nodes-api.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "nodes-api.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -1,0 +1,4 @@
+image:
+  tag: "36fa116"
+replicas: 2
+logLevel: info

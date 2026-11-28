@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nodes-api-staging
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/0relDanilov/terasky-assignment.git
+    targetRevision: main
+    path: charts/nodes-api
+    helm:
+      valueFiles:
+        - values-staging.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+  # No "automated" block: Argo CD shows OutOfSync, a human clicks Sync.
+  syncPolicy: {}

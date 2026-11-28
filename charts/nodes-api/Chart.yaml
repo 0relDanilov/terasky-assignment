@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nodes-api
+description: HTTP service that lists Kubernetes nodes and marks the node running the pod.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

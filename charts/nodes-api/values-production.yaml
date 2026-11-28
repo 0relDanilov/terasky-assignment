@@ -1,0 +1,14 @@
+image:
+  tag: "36fa116"
+replicas: 3
+logLevel: info
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
