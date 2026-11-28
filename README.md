@@ -224,8 +224,7 @@ No Prometheus or Grafana runs in this local setup, to stay within 16 GB. The app
 
 ## Known limitations
 - Single laptop: all "nodes" are containers on one VM; one cluster for all environments.
-- The repository setting "Allow GitHub Actions to create and approve pull requests" is off, so the `promote` workflow pushes its branch and commit but can't open the PR; I opened the promotion PRs by hand ([demo](docs/demo.md#ci-and-promotion)).
-- PRs opened by the `promote` workflow with `GITHUB_TOKEN` don't trigger the `ci` workflow (GitHub blocks recursive runs). Use a GitHub App token in a real setup.
+- The `promote` workflow opens its PR with the built-in `GITHUB_TOKEN`, and GitHub doesn't run workflows for events caused by that token (it prevents recursive runs). On these PRs the `ci` run shows as failed with 0 jobs ("likely failed because of a workflow file issue"). To get real checks, I close and reopen the PR, which starts `ci` as me, and merge only after it passes ([demo](docs/demo.md#re-promotion)). In a real setup, the workflow would use a GitHub App token so CI runs by itself. (The first promotions, PRs #1 and #2, ran before "Allow GitHub Actions to create and approve pull requests" was turned on, so I opened those PRs by hand.)
 - Argo CD uses the `default` AppProject (any repo, any namespace). Production should use an AppProject that limits the source repo, destination namespaces and allowed cluster-scoped kinds.
 - Argo CD's admin password is the generated initial one; there is no SSO.
 - No TLS or Ingress for the app; it is reached with `kubectl port-forward`.

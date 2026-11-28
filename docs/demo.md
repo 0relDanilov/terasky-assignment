@@ -1,8 +1,8 @@
 # Demo: real outputs from the local run (2026-11-28)
 
-These are the outputs of my run on the laptop (kind on Colima), trimmed and annotated, not copied verbatim: long commands are shortened, some outputs are summarised, and the `HTTP <code> in <time>` lines come from `curl -w` flags that the shortened commands don't show. Images were pulled from GHCR (`ghcr.io/0reldanilov/nodes-api:2349694`, built and pushed by CI), and Argo CD synced all three environments from this GitHub repo.
+These are the outputs of my run on the laptop (kind on Colima), trimmed and annotated, not copied verbatim: long commands are shortened, some outputs are summarised, and the `HTTP <code> in <time>` lines come from `curl -w` flags that the shortened commands don't show. Images were pulled from GHCR, built and pushed by CI, and Argo CD synced all three environments from this GitHub repo. Most sections were captured at image `2349694`. The [last section](#re-promotion) shows all three environments re-promoted to `d5ca14e`, after the grading fixes (base images pinned by digest, `golang.org/x/net` updated).
 
-Contents: [Nodes](#nodes) · [Argo CD syncing from GitHub](#argo-cd) · [/health and /nodes per environment](#http) · [RBAC](#rbac) · [Pod Security](#pod-security) · [NetworkPolicy](#networkpolicy) · [CI and promotion](#ci-and-promotion) · [What was not tested](#not-tested)
+Contents: [Nodes](#nodes) · [Argo CD syncing from GitHub](#argo-cd) · [/health and /nodes per environment](#http) · [RBAC](#rbac) · [Pod Security](#pod-security) · [NetworkPolicy](#networkpolicy) · [CI and promotion](#ci-and-promotion) · [Re-promotion to d5ca14e](#re-promotion) · [What was not tested](#not-tested)
 
 ## Nodes
 ```
@@ -245,7 +245,39 @@ command terminated with exit code 28      (28 = curl timeout)
 
 ## CI and promotion
 - First pipeline run on `main` (run [46158289221](https://github.com/0relDanilov/terasky-assignment/actions/runs/46158289221)): `test` → `image` (build, Trivy CRITICAL gate, push `ghcr.io/0reldanilov/nodes-api:2349694`) → `deploy-dev` (commit `058d74a deploy(dev): nodes-api 2349694`). All green.
-- Promotion: the `promote` workflow ran for staging and for production. Each time it pushed the branch and the commit (`promote/<env>-2349694`), then failed at `gh pr create` with `GitHub Actions is not permitted to create or approve pull requests`, because that repository setting is off. I opened the PRs from those branches by hand: [#1 staging](https://github.com/0relDanilov/terasky-assignment/pull/1) and [#2 production](https://github.com/0relDanilov/terasky-assignment/pull/2) (per the Actions tab: CI on #2 finished at 15:16:56Z and the PR was merged at 15:17:25Z, so it passed before the merge; #1 was merged at 15:15:39Z, one second after its CI run started, so it was merged **before** CI finished. That run passed at 15:16:42Z). Then I synced both in Argo CD.
+- Promotion: the `promote` workflow ran for staging and for production. Each time it pushed the branch and the commit (`promote/<env>-2349694`), then failed at `gh pr create` with `GitHub Actions is not permitted to create or approve pull requests`, because that repository setting was off at the time. I opened the PRs from those branches by hand: [#1 staging](https://github.com/0relDanilov/terasky-assignment/pull/1) and [#2 production](https://github.com/0relDanilov/terasky-assignment/pull/2) (per the Actions tab: CI on #2 finished at 15:16:56Z and the PR was merged at 15:17:25Z, so it passed before the merge; #1 was merged at 15:15:39Z, one second after its CI run started, so it was merged **before** CI finished. That run passed at 15:16:42Z). Then I synced both in Argo CD.
+
+<a id="re-promotion"></a>
+## Re-promotion to d5ca14e (after the grading fixes)
+After the fixes, CI on `main` built `d5ca14e` (base images pinned by digest, `x/net` v0.63.0) and passed the new gates (govulncheck, Trivy HIGH/CRITICAL), and the bot bumped dev. With "Allow GitHub Actions to create and approve pull requests" turned on, the `promote` workflow opened both PRs itself: [#3 staging](https://github.com/0relDanilov/terasky-assignment/pull/3) and [#4 production](https://github.com/0relDanilov/terasky-assignment/pull/4), each authored by `app/github-actions`.
+
+CI on those PRs, from the Actions tab:
+- When the bot opened each PR, GitHub recorded a `ci` run with **0 jobs and conclusion failure** ("This run likely failed because of a workflow file issue"): runs 46186365759 (#3) and 46186596504 (#4). The workflow file wasn't the problem; the same file on the same commit passed minutes later. As far as I can tell, this is GitHub not running workflows for events caused by the built-in `GITHUB_TOKEN`.
+- I closed and reopened each PR, which starts `ci` as me. Run 46186410461 (#3) passed at 20:27:25Z, and the PR was merged at 20:27:44Z. Run 46186607034 (#4) passed at 20:29:41Z, and the PR was merged at 20:30:07Z. Both were merged **after** CI passed.
+- Then I synced staging and production in Argo CD.
+
+```
+$ kubectl -n argocd get applications
+NAME                   SYNC     HEALTH    REVISION
+nodes-api-dev          Synced   Healthy   c2191a8b2571850ae4570b3231ec5ea68d83c1a5
+nodes-api-production   Synced   Healthy   c2191a8b2571850ae4570b3231ec5ea68d83c1a5
+nodes-api-staging      Synced   Healthy   c2191a8b2571850ae4570b3231ec5ea68d83c1a5
+
+$ kubectl get pods -A -l app.kubernetes.io/name=nodes-api   (columns: namespace, pod, node, image)
+NAMESPACE    POD                          NODE              IMAGE
+dev          nodes-api-6559bfddf6-m6ll7   terasky-worker2   ghcr.io/0reldanilov/nodes-api:d5ca14e
+production   nodes-api-6cdf5945b4-5tgl6   terasky-worker2   ghcr.io/0reldanilov/nodes-api:d5ca14e
+production   nodes-api-6cdf5945b4-kmrcm   terasky-worker    ghcr.io/0reldanilov/nodes-api:d5ca14e
+production   nodes-api-6cdf5945b4-qcwr7   terasky-worker    ghcr.io/0reldanilov/nodes-api:d5ca14e
+staging      nodes-api-68978fbc5-lv62l    terasky-worker    ghcr.io/0reldanilov/nodes-api:d5ca14e
+staging      nodes-api-68978fbc5-wclxq    terasky-worker    ghcr.io/0reldanilov/nodes-api:d5ca14e
+
+# per environment, via kubectl port-forward svc/nodes-api (the /nodes output is summarised)
+dev:        /health {"status":"ok"}   /nodes currentNode=terasky-worker2 count=3 current=['terasky-worker2']
+staging:    /health {"status":"ok"}   /nodes currentNode=terasky-worker  count=3 current=['terasky-worker']
+production: /health {"status":"ok"}   /nodes currentNode=terasky-worker  count=3 current=['terasky-worker']
+```
+Both staging pods ended up on `terasky-worker`. The topology spread is `ScheduleAnyway` (a preference, not a rule), so this is allowed.
 
 <a id="not-tested"></a>
 ## What was not tested in this run
