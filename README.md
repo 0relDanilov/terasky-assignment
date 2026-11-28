@@ -117,7 +117,7 @@ scripts/load-image.sh      local run: build + kind load with the env's tag
 .github/workflows/
   ci.yaml                  PR checks; on main: build, scan, push, bump dev
   promote.yaml             manual: open a PR that promotes a tag one env up
-docs/                      ADRs, demo outputs, study notes
+docs/                      ADRs, demo outputs
 ```
 
 **Environment structure.** One chart, three values files, three namespaces, three Argo CD Applications. Environments differ only in values (tag, replicas, resources, log level, PDB), so "what is different in production" is a short diff you can review.
